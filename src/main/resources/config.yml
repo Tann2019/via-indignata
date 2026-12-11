@@ -1,0 +1,76 @@
+# Via Indignata - fast travel along roads you actually built.
+# Apply changes with /via reload.
+
+charting:
+  # Blocks checked around the player when placing a road marker (2 = a 5x5 area).
+  infrastructure-check-radius: 2
+  # Share of that area that must be built road (0.3 = 30%).
+  path-quality-threshold: 0.3
+  # Road markers are placed between these distances apart (blocks).
+  node-distance-minimum: 4
+  node-distance-maximum: 8
+  # How close you must stand to a marker to continue, join, sever or remove a road.
+  node-utility-distance: 3
+  # How close a sign must be to a marker to link it.
+  sign-link-distance: 4
+  # Worlds where charting is turned off, e.g. [world_the_end]
+  disabled-worlds: []
+  # Only the player who charted a road (or an admin) can sever or remove it,
+  # and nobody can remove a road that another player's travel sign is linked to.
+  protect-roads: true
+  # What counts as road. A block only has to match one of these three lists.
+  # Minecraft block tags:
+  path-block-tags:
+    - stairs
+    - slabs
+    - walls
+    - fences
+    - planks
+    - logs
+    - rails
+    - wool
+    - wool_carpets
+    - buttons
+    - pressure_plates
+  # Exact block ids:
+  path-block-ids:
+    - dirt_path
+    - gravel
+    - coarse_dirt
+    - rooted_dirt
+    - packed_mud
+  # Any block with one of these in its id:
+  path-block-substrings:
+    - brick
+    - cobble
+    - polished
+    - smooth_
+    - tiles
+    - concrete
+    - terracotta
+    - sandstone
+    - basalt
+    - quartz
+    - prismarine
+    - copper
+
+warp:
+  # Seconds before you can travel again after a trip.
+  travel-fatigue-seconds: 6
+  # Extra walking speed on charted roads (0.4 = 40% faster). 0 turns it off.
+  road-speed-boost: 0.4
+  # If a road has only one other destination, travel there straight away.
+  direct-warp: false
+  # Sneak + right-click the Charting Map while standing on a road to open the travel map.
+  remote-map-access: true
+
+visuals:
+  teleport-particles: true
+  linked-sign-particles: true
+
+# Link shown in the tutorial book and /via help. Leave empty to hide it.
+guide-url: "https://tann2019.github.io/via-indignata/"
+
+admin:
+  # /via selftest builds and deletes blocks in the sky. Only enable on a test world.
+  allow-selftest: false

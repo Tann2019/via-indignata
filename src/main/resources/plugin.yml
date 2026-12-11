@@ -1,0 +1,16 @@
+name: ViaIndignata
+version: '${version}'
+main: shrub.via.ViaPlugin
+api-version: '26.3'
+description: Fast travel along roads you actually built.
+website: https://github.com/Tann2019/via-indignata
+authors: [Tan2019]
+commands:
+  via:
+    description: Via Indignata roads and travel signs
+    usage: /via [tutorial|stats|info]
+    aliases: [roads]
+permissions:
+  via.admin:
+    description: Edit anyone's travel signs and use /via admin commands
+    default: op

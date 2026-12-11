@@ -1,0 +1,694 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Via Indignata</title>
+<meta name="claude:search" content="Animated guide to Via Indignata, a Minecraft server plugin for fast travel along roads players build. A pixel-art film shows charting a road between two signs, travelling, and branching off to a harbour, with a clickable 5x5 road checker and a quick reference below.">
+<meta name="description" content="Fast travel for Paper servers, but only along roads you actually built. Watch how it works.">
+<meta property="og:title" content="Via Indignata">
+<meta property="og:description" content="Fast travel for Minecraft servers, but only along roads you actually built.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://tann2019.github.io/via-indignata/">
+<meta property="og:image" content="https://tann2019.github.io/via-indignata/preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Commissioner:wght@400;500;600&family=Silkscreen&display=swap" rel="stylesheet">
+<style>
+/* Layout: a map table first (the animated road), then the 5x5 road check you can play with, then a reference card. Left-aligned, one column, max ~60rem. */
+:root {
+  --paper: #E7ECE3;      /* pale stone-green, not cream */
+  --panel: #F3F6F0;
+  --ink: #1E2A20;        /* moss-black */
+  --muted: #586A5C;
+  --line: #C7D1C4;
+  --road: #A8682A;       /* the road ochre used in-game */
+  --marker: #D9A21E;
+  --bad: #B8382F;
+  --good: #2F7D3A;
+  --display: "Marcellus", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  --body: "Commissioner", "Segoe UI", system-ui, sans-serif;
+  --pixel: "Silkscreen", "Courier New", monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #131A15; --panel: #1A231C; --ink: #E2EADE; --muted: #9AAB9D; --line: #2C392F;
+    --road: #E0A458; --marker: #F0C55A; --bad: #F07A70; --good: #7FD08A; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #131A15; --panel: #1A231C; --ink: #E2EADE; --muted: #9AAB9D; --line: #2C392F;
+  --road: #E0A458; --marker: #F0C55A; --bad: #F07A70; --good: #7FD08A; color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+img { max-width: 100%; }
+[hidden] { display: none !important; }
+body { background: var(--paper); color: var(--ink); font: 16px/1.6 var(--body); }
+.wrap { max-width: 60rem; margin: 0 auto; padding-inline: 16px; padding-block: 2.5rem 4rem; display: grid; gap: 3.5rem; }
+h1, h2, h3 { font-family: var(--display); font-weight: 400; text-wrap: balance; margin: 0; line-height: 1.15; }
+h1 { font-size: clamp(2.6rem, 7vw, 4.4rem); letter-spacing: .01em; }
+h2 { font-size: clamp(1.6rem, 3.6vw, 2.2rem); }
+h3 { font-size: 1.2rem; }
+p { margin: 0; max-width: 62ch; }
+.lede { font-size: 1.15rem; color: var(--muted); max-width: 46ch; }
+header { display: grid; gap: .8rem; }
+a { color: var(--road); text-underline-offset: .2em; }
+.get { font-weight: 600; }
+header .road-rule { height: 6px; width: 7.5rem; border-radius: 1px;
+  background: repeating-linear-gradient(90deg, var(--road) 0 18px, transparent 18px 24px); }
+
+/* ---------- the map table ---------- */
+.table { display: grid; gap: 1rem; }
+.stage { position: relative; width: 100%; aspect-ratio: 40 / 18; border-radius: 6px; overflow: hidden;
+  background: #5E9A38; box-shadow: 0 0 0 1px var(--line), 0 18px 40px -24px rgba(20, 40, 20, .55); }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+.actionbar { position: absolute; left: 50%; bottom: 7%; transform: translateX(-50%); font: clamp(.62rem, 1.8vw, .95rem)/1 var(--pixel);
+  color: #FFC94A; background: rgba(10,14,8,.66); padding: .5em .7em; white-space: nowrap; pointer-events: none; }
+.actionbar:empty { display: none; }
+.actionbar.green { color: #7DFF8A; }
+.fatigue { position: absolute; right: 2.5%; top: 5%; font: clamp(.62rem, 1.5vw, .78rem)/1 var(--pixel); color: #fff;
+  background: rgba(10,14,8,.66); padding: .5em .7em; display: flex; align-items: center; gap: .5em; pointer-events: none; }
+.fatigue i { display: block; width: clamp(40px, 8vw, 80px); height: 6px; background: rgba(0,0,0,.45); position: relative; }
+.fatigue i b { position: absolute; inset: 0 auto 0 0; background: #b9a8ff; }
+
+/* Minecraft-style menu */
+.mcmenu { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: #C6C6C6; color: #3F3F3F;
+  padding: clamp(6px, 1.4vw, 12px); border: 2px solid; border-color: #fff #555 #555 #fff; box-shadow: 0 0 0 2px #000;
+  font: clamp(.55rem, 1.5vw, .8rem)/1.3 var(--pixel); min-width: min(62%, 300px); pointer-events: none; }
+.mcmenu .t { margin-bottom: .55em; }
+.mcmenu .slots { display: flex; gap: clamp(4px, 1vw, 8px); }
+.mcmenu .slot { width: clamp(26px, 5.4vw, 40px); aspect-ratio: 1; background: #8B8B8B; border: 2px solid; border-color: #373737 #fff #fff #373737;
+  display: grid; place-items: center; position: relative; }
+.mcmenu .slot.hover { background: #C9C9E4; }
+.mcmenu .slot svg { width: 72%; height: 72%; image-rendering: pixelated; }
+.mcmenu .tip { margin-top: .6em; background: #100010; color: #fff; border: 2px solid #2b0b5e; padding: .4em .55em; width: max-content; max-width: 100%; }
+.mcmenu .tip .n { color: #FFC94A; }
+.mcmenu .tip .g { color: #aaa; }
+
+.controls { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.chapter, .play { font: 500 .95rem var(--body); color: var(--ink); background: var(--panel); border: 1px solid var(--line);
+  border-radius: 999px; padding: .45rem .95rem; cursor: pointer; display: inline-flex; gap: .5rem; align-items: center; }
+.chapter[aria-current="step"] { border-color: var(--road); box-shadow: inset 0 0 0 1px var(--road); }
+.play { margin-left: auto; }
+.seek:focus-visible, .chapter:focus-visible, .play:focus-visible, .tile:focus-visible, .reset:focus-visible { outline: 3px solid var(--marker); outline-offset: 2px; }
+.seek { appearance: none; width: 100%; height: 24px; margin: -.4rem 0; background: none; cursor: pointer; --at: 0%; }
+.seek::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--road) var(--at), var(--line) var(--at)); }
+.seek::-moz-range-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--road) var(--at), var(--line) var(--at)); }
+.seek::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; margin-top: -5px; background: var(--marker); border: 2px solid var(--paper); transform: rotate(45deg); }
+.seek::-moz-range-thumb { width: 10px; height: 10px; border-radius: 0; background: var(--marker); border: 2px solid var(--paper); transform: rotate(45deg); }
+.caption { display: grid; gap: .3rem; min-height: 5.4rem; }
+.caption h3 { color: var(--ink); }
+.caption p { color: var(--muted); }
+kbd { font: .78rem/1 var(--pixel); background: var(--panel); border: 1px solid var(--line); border-bottom-width: 2px;
+  border-radius: 4px; padding: .18rem .4rem; color: var(--ink); white-space: nowrap; }
+
+/* ---------- 5x5 road check ---------- */
+.check { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 2rem; align-items: start; }
+.grid5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; width: min(100%, 15rem); padding: 6px; background: #3d2f1e; border-radius: 4px; }
+.tile { aspect-ratio: 1; border: 0; padding: 0; cursor: pointer; image-rendering: pixelated; background-size: cover; border-radius: 1px; position: relative; }
+.tile.me::after { content: ""; position: absolute; inset: 28%; border-radius: 50%; background: #f2d6b3; box-shadow: 0 0 0 2px #6b3f1d; }
+.verdict { display: grid; gap: .9rem; min-width: 0; }
+.meter { height: 12px; background: var(--line); border-radius: 6px; position: relative; overflow: visible; }
+.meter span { position: absolute; inset: 0 auto 0 0; border-radius: 6px; background: var(--bad); transition: width .25s ease, background .25s ease; }
+.meter span.ok { background: var(--good); }
+.meter i { position: absolute; top: -5px; bottom: -5px; left: 30%; width: 2px; background: var(--ink); }
+.count { font: 600 1.05rem var(--body); font-variant-numeric: tabular-nums; }
+.count.ok { color: var(--good); } .count.no { color: var(--bad); }
+.blocks { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1.5rem; }
+.blocks h3 { margin-bottom: .5rem; }
+.chips { display: flex; flex-wrap: wrap; gap: .4rem; list-style: none; margin: 0; padding: 0; }
+.chips li { font-size: .9rem; padding: .2rem .6rem; border-radius: 4px; background: var(--panel); border: 1px solid var(--line); }
+.chips.yes li { border-color: color-mix(in srgb, var(--good) 45%, var(--line)); }
+.chips.no li { color: var(--muted); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--bad) 60%, transparent); }
+.reset { font: 500 .9rem var(--body); background: none; border: 1px solid var(--line); color: var(--ink); border-radius: 999px; padding: .35rem .8rem; cursor: pointer; width: max-content; }
+
+/* ---------- reference ---------- */
+.ref { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 2rem 2.5rem; }
+.ref dl { margin: 0; display: grid; gap: .75rem; }
+.ref dt { font-weight: 600; }
+.ref dd { margin: .1rem 0 0; color: var(--muted); }
+.ref dl.numbers { grid-template-columns: max-content minmax(0, 1fr); gap: .9rem 1.2rem; align-content: start; align-items: baseline; }
+.numbers dt { font: 1.25rem/1.2 var(--display); color: var(--road); font-variant-numeric: tabular-nums; }
+.ref .numbers dd { margin: 0; }
+footer { color: var(--muted); font-size: .9rem; border-top: 1px solid var(--line); padding-top: 1.2rem; }
+footer a { color: inherit; }
+
+@media (max-width: 640px) {
+  .stage { aspect-ratio: 22 / 18; }
+  .actionbar { font-size: .72rem; }
+  .chapter, .play { padding-inline: .8rem; }
+  .mcmenu { font-size: .7rem; }
+  .check { grid-template-columns: 1fr; gap: 1.2rem; }
+  .play { margin-left: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .meter span { transition: none; } }
+</style>
+
+</head>
+<body>
+
+
+<div class="wrap">
+  <header>
+    <div class="road-rule" aria-hidden="true"></div>
+    <h1>Via Indignata</h1>
+    <p class="lede">Fast travel, but only along roads you actually built. Put a sign at each end, walk the road with a Charting Map, then hop between the signs.</p>
+    <p class="get"><a href="https://github.com/Tann2019/via-indignata">Get the plugin on GitHub</a></p>
+  </header>
+
+  <section class="table" aria-label="How it works, animated">
+    <div class="stage" id="stage">
+      <canvas id="world" aria-hidden="true"></canvas>
+      <div class="actionbar" id="bar" aria-hidden="true"></div>
+      <div class="fatigue" id="fatigue" hidden aria-hidden="true"><span>Travel fatigue</span><i><b id="fatigueFill"></b></i></div>
+      <div class="mcmenu" id="menu" hidden aria-hidden="true"></div>
+    </div>
+    <input class="seek" id="seek" type="range" min="0" step="0.05" value="0" aria-label="Scrub through the animation">
+    <div class="controls">
+      <button class="chapter" data-ch="0" id="ch0">Chart</button>
+      <button class="chapter" data-ch="1" id="ch1">Travel</button>
+      <button class="chapter" data-ch="2" id="ch2">Branch off</button>
+      <button class="play" id="play">Pause</button>
+    </div>
+    <div class="caption" id="caption"></div>
+  </section>
+
+  <section class="check" aria-labelledby="checkTitle">
+    <div class="grid5" id="grid5" role="group" aria-label="The 5 by 5 area under you. Click a block to switch it between road and grass."></div>
+    <div class="verdict">
+      <h2 id="checkTitle">Is this a road?</h2>
+      <p>Every time a marker drops, the server looks at the 5×5 area under you. At least 30% of it, 8 of the 25 blocks, has to be something you built. Click the blocks to try it.</p>
+      <div class="meter" aria-hidden="true"><span id="meterFill"></span><i title="30%"></i></div>
+      <div class="count" id="count" aria-live="polite"></div>
+      <button class="reset" id="reset">Reset to a 3-wide road</button>
+    </div>
+  </section>
+
+  <section class="blocks" aria-label="Which blocks count">
+    <div>
+      <h3>Counts as road</h3>
+      <ul class="chips yes">
+        <li>Dirt path</li><li>Gravel</li><li>Packed mud</li><li>Coarse dirt</li><li>Any bricks</li><li>Cobblestone</li>
+        <li>Planks</li><li>Slabs</li><li>Stairs</li><li>Smooth stone</li><li>Polished stone</li><li>Sandstone</li>
+        <li>Concrete</li><li>Terracotta</li><li>Carpet and wool</li><li>Logs and wood</li><li>Rails</li><li>Quartz and copper</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Doesn't count</h3>
+      <ul class="chips no">
+        <li>Grass</li><li>Dirt</li><li>Plain stone</li><li>Sand</li><li>Snow</li><li>Leaves</li><li>Water</li><li>Air under a gap</li>
+      </ul>
+    </div>
+  </section>
+
+  <section aria-labelledby="refTitle" style="display:grid;gap:1.6rem">
+    <h2 id="refTitle">Quick reference</h2>
+    <div class="ref">
+      <dl>
+        <div><dt>Make a Charting Map</dt><dd>Craft an empty map with a compass.</dd></div>
+        <div><dt>Chart a road</dt><dd>Put a sign at each end with the place's name on line 1. Holding the map, <kbd>right-click</kbd> the first sign, walk the road, <kbd>right-click</kbd> the other sign.</dd></div>
+        <div><dt>Travel</dt><dd><kbd>Left-click</kbd> a linked sign and pick where to go.</dd></div>
+        <div><dt>Branch off a road</dt><dd>Start from a sign that's already linked, walk your new road, and finish at a new sign.</dd></div>
+        <div><dt>Change or unlink a sign</dt><dd><kbd>Sneak</kbd> + <kbd>right-click</kbd> it with the map: Destination, Private (only you) or Access point.</dd></div>
+        <div><dt>Cancel while charting</dt><dd><kbd>Sneak</kbd> + <kbd>right-click</kbd>. Nothing is saved.</dd></div>
+      </dl>
+      <dl class="numbers">
+        <dt>4–8</dt><dd>blocks between road markers</dd>
+        <dt>30%</dt><dd>of the 5×5 under you must be built</dd>
+        <dt>4</dt><dd>blocks: how close each sign must be to the road</dd>
+        <dt>6 s</dt><dd>travel fatigue before your next trip</dd>
+        <dt>+40%</dt><dd>walking speed on a charted road</dd>
+        <dt>3</dt><dd>sign types: Destination, Private (only you), Access point</dd>
+      </dl>
+    </div>
+    <p>Horses travel with you; boats and minecarts don't. Linked signs glow faintly and survive creeper blasts, and only whoever charted a road can tear it up. Type <kbd>/via tutorial</kbd> for the book in game, <kbd>/via stats</kbd> to see how far you've charted and walked.</p>
+  </section>
+
+  <footer>Via Indignata is a free plugin for Paper servers, inspired by the <a href="https://modrinth.com/mod/via-romana">Via Romana</a> mod and not affiliated with it. <a href="https://github.com/Tann2019/via-indignata">Source on GitHub</a></footer>
+</div>
+
+<script>
+(() => {
+  "use strict";
+  // The whole film is a pure function of time: state(t) says what is happening, draw(t) paints it.
+  // That is what makes pausing, scrubbing and the README recording exact.
+  const W = 40, H = 18, T = 16;                  // world in tiles; 16 px tiles, like the game
+  const MAIN = [[5, 8], [14, 8], [14, 6], [34, 6]];        // West Gate -> East Market
+  const BRANCH = [[5, 8], [5, 14], [15, 14]];              // West Gate -> Harbour
+  const SIGNS = {
+    west: { x: 5, y: 6, name: "West Gate" },
+    east: { x: 34, y: 4, name: "East Market" },
+    harbour: { x: 15, y: 12, name: "Harbour" },
+  };
+  const LOOP = 34.5;
+  const CH = [
+    { start: 0, still: 5.5, title: "Chart the road",
+      text: 'Put a sign at each end and write the place’s name on line 1. Hold the Charting Map, <kbd>right-click</kbd> the first sign, walk the road, then <kbd>right-click</kbd> the sign at the other end. Markers drop as you walk, as long as there’s road under you.' },
+    { start: 13.5, still: 15.8, title: "Travel",
+      text: '<kbd>Left-click</kbd> a linked sign and pick where to go. The screen goes dark and you arrive at the other sign. Then you rest for 6 seconds before the next trip.' },
+    { start: 20.5, still: 29.9, title: "Branch off",
+      text: 'Start from a sign that’s already linked, walk a new road and finish at a new sign. It joins the same network, so from the Harbour you can now reach both towns, even the one across the river.' },
+  ];
+
+  // ------------------------------------------------------------ helpers
+  function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
+  function sprite(w, h, paint, seed) {
+    const c = document.createElement("canvas"); c.width = w; c.height = h;
+    paint(c.getContext("2d"), rng(seed || 1)); return c;
+  }
+  const box = (g, col, x, y, w, h) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+  const speckle = (g, r, cols, n, x, y, w, h) => { for (let k = 0; k < n; k++) box(g, cols[(r() * cols.length) | 0], x + ((r() * w) | 0), y + ((r() * h) | 0), 1, 1); };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const span = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
+  const within = (t, a, b) => t >= a && t < b;
+
+  const lengthOf = p => p.slice(1).reduce((n, q, i) => n + Math.hypot(q[0] - p[i][0], q[1] - p[i][1]), 0);
+  function along(p, d) {
+    for (let i = 1; i < p.length; i++) {
+      const [ax, ay] = p[i - 1], [bx, by] = p[i], l = Math.hypot(bx - ax, by - ay);
+      if (d <= l || i === p.length - 1) {
+        const k = clamp(d / l, 0, 1);
+        return { x: ax + (bx - ax) * k, y: ay + (by - ay) * k, dir: bx > ax ? "right" : bx < ax ? "left" : by > ay ? "down" : "up" };
+      }
+      d -= l;
+    }
+  }
+  const MAIN_LEN = lengthOf(MAIN), BRANCH_LEN = lengthOf(BRANCH);      // 31 m and 16 m
+  const MAIN_MARKS = [0, 5, 10, 15, 20, 25, 31], BRANCH_MARKS = [0, 5, 10, 16];
+
+  // ------------------------------------------------------------ the land
+  const riverX = y => 18 + Math.round(1.3 * Math.sin(y / 3.2));
+  const isWater = (x, y) => x >= riverX(y) && x < riverX(y) + 5;
+  const roadTiles = new Set();
+  for (const p of [[[0, 8], ...MAIN, [39, 6]], [...BRANCH, [16, 14]]])
+    for (let d = 0, l = lengthOf(p); d <= l; d++) {
+      const c = along(p, d);
+      for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+        const x = c.x + dx, y = c.y + dy;
+        if (p[p.length - 1][0] === 16 && isWater(x, y)) continue;
+        roadTiles.add(x + "," + y);
+      }
+    }
+  const isRoad = (x, y) => roadTiles.has(x + "," + y);
+
+  const tile = (paint, seed) => sprite(T, T, paint, seed);
+  const grass = [0, 1, 2, 3].map(i => tile((g, r) => {
+    box(g, "#5E9A38", 0, 0, T, T);
+    speckle(g, r, ["#6AA842", "#548E31", "#73B04A", "#4E862D"], 70, 0, 0, T, T);
+  }, 11 + i * 97));
+  const bricks = tile((g, r) => {
+    box(g, "#8A8984", 0, 0, T, T);
+    for (let y = 0; y < T; y += 4) {
+      box(g, "#63625E", 0, y + 3, T, 1);
+      box(g, "#9C9B95", 0, y, T, 1);
+      for (let x = (y / 4) % 2 ? 4 : 0; x < T; x += 8) box(g, "#63625E", x, y, 1, 3);
+    }
+    speckle(g, r, ["#969590", "#7C7B76"], 34, 0, 0, T, T);
+  }, 5);
+  const planks = tile((g, r) => {
+    box(g, "#A98350", 0, 0, T, T);
+    for (let x = 0; x < T; x += 4) { box(g, "#7A5A32", x + 3, 0, 1, T); box(g, "#BB955F", x, 0, 1, T); }
+    speckle(g, r, ["#987341", "#B58E58"], 26, 0, 0, T, T);
+  }, 8);
+  const soil = tile((g, r) => {
+    box(g, "#7A5638", 0, 0, T, T);
+    for (let x = 1; x < T; x += 4) { box(g, "#63442B", x, 0, 1, T); for (let y = 0; y < T; y += 3) box(g, r() > .4 ? "#D9B84A" : "#8FA83C", x + 1, y + ((r() * 2) | 0), 2, 2); }
+  }, 21);
+  const waterTiles = [0, 1, 2, 3].map(f => tile((g, r) => {
+    box(g, "#3A78C2", 0, 0, T, T);
+    speckle(g, r, ["#3F80CC", "#356FB6"], 40, 0, 0, T, T);
+    for (let k = 0; k < 3; k++) box(g, "#6FA8E4", (k * 7 + f * 2) % 13, 2 + k * 5, 4, 1);
+  }, 31));
+
+  // Whole layers are painted once at 1:1, so scaling them never opens seams between tiles.
+  const water = waterTiles.map(w => sprite(W * T, H * T, g => {
+    for (let y = 0; y < H; y++) for (let x = riverX(y); x < riverX(y) + 5; x++) g.drawImage(w, x * T, y * T);
+  }));
+  const ground = sprite(W * T, H * T, (g, r) => {
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const wet = isWater(x, y);
+      if (wet && !isRoad(x, y)) continue;                                // water shows through from below
+      const farm = x >= 28 && x <= 33 && y >= 13 && y <= 16;
+      g.drawImage(wet ? planks : isRoad(x, y) ? bricks : farm ? soil : grass[(x * 7 + y * 13) % 4], x * T, y * T);
+      if (!isRoad(x, y) && !farm && r() > .86) {                         // flowers and tufts
+        const fx = x * T + 3 + r() * 9 | 0, fy = y * T + 3 + r() * 9 | 0, c = ["#F2D34B", "#E6574A", "#F4F1E6", "#3F7526"][(r() * 4) | 0];
+        box(g, "#3F7526", fx, fy + 1, 1, 2); box(g, c, fx - (c === "#3F7526" ? 0 : 1), fy, c === "#3F7526" ? 1 : 2, 1);
+      }
+    }
+    // edges: sandy banks, a kerb shadow along the road, rails on the bridge
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (isWater(x, y) && !isRoad(x, y)) {
+        if (!isWater(x - 1, y)) box(g, "#D8C68A", x * T, y * T, 2, T);
+        if (!isWater(x + 1, y)) box(g, "#D8C68A", x * T + T - 2, y * T, 2, T);
+        if (isRoad(x, y - 1)) box(g, "rgba(10,25,50,.45)", x * T, y * T, T, 5);
+      }
+      if (isRoad(x, y)) {
+        if (!isRoad(x, y + 1)) box(g, isWater(x, y) ? "#5E4323" : "rgba(30,40,20,.35)", x * T, y * T + T - 2, T, 2);
+        if (!isRoad(x, y - 1)) box(g, isWater(x, y) ? "#5E4323" : "rgba(255,255,255,.14)", x * T, y * T, T, isWater(x, y) ? 2 : 1);
+      }
+    }
+    for (let x = riverX(14); x < riverX(14) + 2; x++) { g.drawImage(planks, x * T, 14 * T); box(g, "#5E4323", x * T, 15 * T - 2, T, 2); }    // jetty
+  }, 3);
+
+  // ------------------------------------------------------------ things that stand on it
+  const shade = "rgba(15,25,10,.28)";
+  const tree = [0, 1].map(v => sprite(34, 42, (g, r) => {
+    box(g, shade, 4, 34, 28, 6);
+    box(g, "#5A4024", 14, 28, 6, 11); box(g, "#72532F", 14, 28, 2, 11);
+    const [base, hi, lo] = v ? ["#4C8A3A", "#63A44C", "#37692A"] : ["#3D7A30", "#529440", "#2B5A22"];
+    for (const [x, y, w, h] of [[8, 0, 18, 8], [2, 6, 30, 18], [6, 22, 22, 8]]) { box(g, base, x, y, w, h); speckle(g, r, [hi, hi, lo], (w * h) / 5, x, y, w, h); }
+    box(g, lo, 6, 28, 22, 2); box(g, lo, 2, 22, 4, 2); box(g, lo, 28, 22, 4, 2); box(g, hi, 9, 0, 16, 1); box(g, hi, 3, 6, 5, 1);
+  }, 40 + v));
+  const house = (roof, roofHi, roofLo, w = 64) => sprite(w + 6, 62, (g, r) => {
+    box(g, shade, 6, 54, w, 8);
+    box(g, "#D9CBA8", 3, 30, w - 6, 28); speckle(g, r, ["#CFC09A", "#E2D6B6"], 120, 3, 30, w - 6, 28);
+    for (const x of [3, w - 7]) box(g, "#6B4A2A", x, 30, 4, 28);
+    box(g, "#6B4A2A", 3, 54, w - 6, 4);
+    const m = (w >> 1) - 5; box(g, "#4D341C", m, 40, 10, 18); box(g, "#7A5530", m + 1, 41, 8, 17); box(g, "#E5C65A", m + 7, 49, 1, 2);
+    for (const x of [11, w - 21]) { box(g, "#4D341C", x, 38, 10, 10); box(g, "#A9DCEB", x + 1, 39, 8, 8); box(g, "#4D341C", x + 5, 39, 1, 8); box(g, "#E8F8FC", x + 1, 39, 2, 2); }
+    for (let y = 0; y < 32; y += 4) { box(g, roof, 0, y, w, 4); box(g, roofHi, 0, y, w, 1); for (let x = (y / 4) % 2 ? 3 : 0; x < w; x += 6) box(g, roofLo, x, y + 1, 1, 3); }
+    box(g, roofLo, 0, 31, w, 2);
+  }, 60);
+  const redHouse = house("#A8473A", "#C05C4B", "#86342A"), blueHouse = house("#4C6C92", "#6084AD", "#3A5473", 58);
+  const stall = (c1) => sprite(38, 34, g => {
+    box(g, shade, 3, 28, 34, 6);
+    box(g, "#6B4A2A", 2, 10, 2, 22); box(g, "#6B4A2A", 32, 10, 2, 22);
+    box(g, "#A98350", 2, 21, 32, 9); box(g, "#7A5A32", 2, 28, 32, 2);
+    ["#D8483A", "#E9A93A", "#7FB23F", "#D8483A", "#E9D26A"].forEach((c, i) => { box(g, c, 5 + i * 6, 18, 4, 4); box(g, "rgba(255,255,255,.4)", 5 + i * 6, 18, 2, 1); });
+    for (let i = 0; i < 6; i++) { box(g, i % 2 ? "#F3EEE0" : c1, i * 6, 0, 6, 12); box(g, "rgba(0,0,0,.18)", i * 6, 10, 6, 2); }
+  });
+  const stallRed = stall("#C2453B"), stallBlue = stall("#3D74AE");
+  const tower = sprite(40, 54, (g, r) => {
+    box(g, shade, 4, 48, 36, 6);
+    for (let y = 8; y < 52; y += 4) { box(g, "#8D8C88", 2, y, 32, 4); box(g, "#66655F", 2, y + 3, 32, 1); for (let x = 2 + ((y / 4) % 2 ? 4 : 0); x < 34; x += 8) box(g, "#66655F", x, y, 1, 3); }
+    speckle(g, r, ["#9B9A95", "#7B7A75"], 160, 2, 8, 32, 44);
+    for (let x = 0; x < 36; x += 10) box(g, "#A3A29C", x, 0, 6, 10); box(g, "#A3A29C", 0, 6, 36, 5); box(g, "#5B5A55", 0, 11, 36, 2);
+    box(g, "#26241F", 16, 22, 4, 10); box(g, "#B8382F", 13, 36, 10, 12); box(g, "#D9A21E", 16, 39, 4, 4);
+  }, 71);
+  const boat = sprite(34, 20, g => {
+    box(g, "rgba(10,25,50,.35)", 3, 13, 30, 6);
+    box(g, "#6B4A2A", 2, 4, 28, 11); box(g, "#8A6238", 0, 2, 32, 4); box(g, "#4D341C", 5, 6, 22, 5); box(g, "#A98350", 13, 5, 4, 7);
+  });
+
+  // [image, left, baseline] in tiles; drawn back to front together with the player and signs
+  const PROPS = [
+    [tower, 0, 6.9], [tower, 0, 13.1],
+    [redHouse, 7.2, 5.6], [tree[1], 7.8, 12.5], [tree[0], 10, 12.7],
+    [stallRed, 27.5, 4.2], [stallBlue, 30.4, 4.2], [blueHouse, 35.6, 4.4], [redHouse, 28.2, 12], [blueHouse, 34.4, 12.6],
+    [tree[0], 2.6, 3.4], [tree[1], 12, 4.6], [tree[0], 14.6, 3.2], [tree[1], 15.9, 5], [tree[0], 23.8, 4.4],
+    [tree[1], 24.5, 10.7], [tree[0], 23.6, 13.2], [tree[1], 25.8, 16.4], [tree[0], 36.9, 16.8], [tree[1], 34.6, 17.2], [tree[0], 12.2, 12.4],
+    [tree[1], 7.6, 17.9], [tree[0], 11, 17.9], [tree[1], 1.5, 17.5], [tree[0], 37.6, 10.6], [tree[0], 24.8, 2.5],
+  ].map(([img, x, y]) => ({ img, x: x * T, y: y * T }));
+
+  // ------------------------------------------------------------ the story, as a function of time
+  const HOME = { x: 5, y: 8, dir: "up" }, MARKET = { x: 34, y: 6, dir: "up" }, HARBOUR = { x: 15, y: 14, dir: "up" };
+  const TRIPS = [{ at: 17.0, from: MARKET, to: HOME, name: "West Gate" }, { at: 31.2, from: HARBOUR, to: MARKET, name: "East Market" }];
+
+  function walk(s, t, path, marks, from, to) {
+    const len = lengthOf(path), d = span(t, from, to) * len, p = along(path, d);
+    if (within(t, from, to)) Object.assign(s.me, p, { step: d });
+    const speed = len / (to - from), done = marks.filter(m => t >= from && m <= d + .01);
+    if (done.length) {
+      const last = done[done.length - 1], age = t - (from + last / speed);
+      if (age < .6) s.check = { ...along(path, last), k: age / .6 };
+    }
+    return { d: done.length ? done[done.length - 1] : 0, marks: done.map(m => along(path, m)) };
+  }
+  function click(s, t, at, sign) { if (within(t, at, at + .45)) s.click = { ...sign, k: (t - at) / .45 }; }
+
+  function state(t) {
+    const s = { me: { ...HOME, step: 0 }, map: false, bar: "", tone: "", roads: [], glow: [], menu: null, click: null, check: null, dark: 0, burst: null, fatigue: 0 };
+    const main = walk(s, t, MAIN, MAIN_MARKS, 1.1, 9.6);
+    s.roads.push({ path: MAIN, ...main });
+    if (t >= 9.6) Object.assign(s.me, MARKET);
+    if (t >= 17.0) Object.assign(s.me, HOME);
+
+    // 1. chart the road
+    click(s, t, .6, SIGNS.west);
+    s.map = within(t, .3, 10.6) || within(t, 20.7, 26.8);
+    if (within(t, .75, 1.5)) s.bar = "Started charting";
+    if (within(t, 1.5, 10.1)) s.bar = "Charting... " + main.d + " m";
+    click(s, t, 10, SIGNS.east);
+    if (t >= 10.15) s.glow.push("west", "east");
+    if (within(t, 10.15, 13.3)) { s.bar = '"West Gate" and "East Market" are linked'; s.tone = "green"; }
+
+    // 2. travel back
+    click(s, t, 14, SIGNS.east);
+    if (within(t, 14.2, 16.2)) s.menu = { from: "East Market", low: true, hover: t >= 15.1 ? 0 : -1, to: [["West Gate", MAIN_LEN]] };
+
+    // 3. branch off to the harbour, then cross the river from there
+    click(s, t, 20.9, SIGNS.west);
+    if (t >= 21.1) {
+      const br = walk(s, t, BRANCH, BRANCH_MARKS, 21.4, 25.8);
+      s.roads.push({ path: BRANCH, ...br });
+      if (t >= 25.8) Object.assign(s.me, HARBOUR);
+      if (within(t, 21.1, 26.3)) s.bar = "Charting... " + br.d + " m";
+    }
+    click(s, t, 26.2, SIGNS.harbour);
+    if (t >= 26.35) s.glow.push("harbour");
+    if (within(t, 26.35, 27.9)) { s.bar = '"Harbour" is linked'; s.tone = "green"; }
+    click(s, t, 28, SIGNS.harbour);
+    if (within(t, 28.2, 30.4)) s.menu = { from: "Harbour", hover: t >= 29.5 ? 1 : t >= 28.9 ? 0 : -1, to: [["West Gate", BRANCH_LEN], ["East Market", BRANCH_LEN + MAIN_LEN]] };
+
+    if (t >= 31.2) Object.assign(s.me, MARKET);
+
+    for (const trip of TRIPS) {
+      if (within(t, trip.at - .75, trip.at)) { s.dark = span(t, trip.at - .75, trip.at - .1); s.burst = { ...trip.from, k: span(t, trip.at - .75, trip.at), inward: true }; }
+      if (within(t, trip.at, trip.at + 1)) { Object.assign(s.me, trip.to); s.dark = 1 - span(t, trip.at + .1, trip.at + .8); s.burst = { ...trip.to, k: t - trip.at, inward: false }; }
+      if (within(t, trip.at + .3, trip.at + 2.6)) { s.bar = "Arrived at " + trip.name; s.tone = ""; }
+      if (within(t, trip.at, trip.at + 6)) s.fatigue = 1 - (t - trip.at) / 6;
+    }
+    s.cut = Math.max(1 - span(t, 0, .4), span(t, LOOP - .4, LOOP));       // the loop restarts behind a short fade
+    return s;
+  }
+
+  // ------------------------------------------------------------ camera: whole map on wide screens, follows you on phones
+  const stage = document.getElementById("stage"), cv = document.getElementById("world"), ctx = cv.getContext("2d");
+  let scale = 1, viewW = W, dpr = 1;
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = stage.clientWidth, h = stage.clientHeight;
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    scale = cv.height / (H * T);
+    viewW = Math.min(W, cv.width / scale / T);
+    draw(time);
+  }
+
+  // ------------------------------------------------------------ drawing
+  const mid = v => (v + .5) * T;
+  let time = 0;
+  function draw(t) {
+    const s = state(t);
+    const camX = Math.round(clamp(mid(s.me.x) - viewW * T / 2, 0, (W - viewW) * T) * scale) / scale;
+    ctx.setTransform(scale, 0, 0, scale, -camX * scale, 0);
+    ctx.imageSmoothingEnabled = false;
+
+    ctx.drawImage(water[Math.floor(t * 3) % 4], 0, 0);
+    ctx.drawImage(ground, 0, 0);
+    ctx.drawImage(boat, 19.9 * T, 15 * T + Math.round(Math.sin(t * 1.6)));
+
+    if (s.check) drawCheck(s.check);
+    for (const r of s.roads) drawRoad(r, s, t);
+
+    const things = PROPS.map(p => ({ y: p.y, go: () => ctx.drawImage(p.img, Math.round(p.x), Math.round(p.y - p.img.height + 4)) }));
+    for (const k in SIGNS) things.push({ y: (SIGNS[k].y + 1) * T, go: () => drawSign(SIGNS[k], s.glow.includes(k), t) });
+    things.push({ y: mid(s.me.y) + 5, go: () => drawPlayer(s.me, s.map) });
+    things.sort((a, b) => a.y - b.y).forEach(o => o.go());
+
+    if (s.burst) drawBurst(s.burst);
+    for (const k in SIGNS) drawLabel(SIGNS[k], camX);
+    if (s.click) {
+      ctx.strokeStyle = "rgba(255,255,255," + (1 - s.click.k).toFixed(2) + ")"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(mid(s.click.x), mid(s.click.y), 4 + s.click.k * 13, 0, Math.PI * 2); ctx.stroke();
+    }
+    if (s.dark > 0) {                                  // blindness closes in around you, like in game
+      const x = mid(s.me.x), y = mid(s.me.y) - 4, r = 20 + (1 - s.dark) * 420;
+      const g = ctx.createRadialGradient(x, y, r * .25, x, y, r);
+      g.addColorStop(0, "rgba(4,5,8," + (s.dark * s.dark).toFixed(3) + ")"); g.addColorStop(1, "rgba(4,5,8," + Math.min(1, s.dark * 1.6).toFixed(3) + ")");
+      ctx.fillStyle = g; ctx.fillRect(camX, 0, viewW * T + 1, H * T);
+    }
+    if (s.cut > 0) { ctx.fillStyle = "rgba(4,5,8," + s.cut.toFixed(3) + ")"; ctx.fillRect(camX, 0, viewW * T + 1, H * T); }
+    ui(s);
+  }
+
+  // The 5x5 the plugin looks at whenever a marker drops
+  function drawCheck(c) {
+    const a = 1 - c.k;
+    for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) {
+      ctx.fillStyle = isRoad(c.x + dx, c.y + dy) ? "rgba(120,255,140," + (a * .5).toFixed(3) + ")" : "rgba(20,30,15," + (a * .3).toFixed(3) + ")";
+      ctx.fillRect((c.x + dx) * T + 1, (c.y + dy) * T + 1, T - 2, T - 2);
+    }
+    ctx.strokeStyle = "rgba(255,255,255," + (a * .9).toFixed(3) + ")"; ctx.lineWidth = 1;
+    ctx.strokeRect((c.x - 2) * T + .5, (c.y - 2) * T + .5, 5 * T - 1, 5 * T - 1);
+  }
+
+  function drawRoad(r, s, t) {
+    if (!r.marks.length) return;
+    ctx.save();
+    ctx.lineJoin = "round"; ctx.lineWidth = 2; ctx.setLineDash([5, 4]); ctx.strokeStyle = "rgba(255,214,90,.95)";
+    ctx.beginPath();
+    for (let d = 0; d <= r.d; d++) { const p = along(r.path, d); ctx[d ? "lineTo" : "moveTo"](mid(p.x), mid(p.y)); }
+    ctx.stroke(); ctx.restore();
+    r.marks.forEach((m, i) => {
+      const x = mid(m.x), y = mid(m.y), glow = 7 + Math.sin(t * 4 + i);
+      ctx.fillStyle = "rgba(255,220,100,.32)"; ctx.beginPath(); ctx.arc(x, y, glow, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#FFD45A"; ctx.strokeStyle = "#6E4A00"; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x, y - 4.5); ctx.lineTo(x + 4.5, y); ctx.lineTo(x, y + 4.5); ctx.lineTo(x - 4.5, y); ctx.closePath(); ctx.fill(); ctx.stroke();
+    });
+  }
+
+  function drawSign(sg, glow, t) {
+    const x = sg.x * T, y = sg.y * T;
+    box(ctx, shade, x + 2, y + 13, 14, 3);
+    box(ctx, "#5E4323", x + 7, y + 8, 2, 7);
+    box(ctx, "#5E4323", x, y, 16, 10); box(ctx, "#BB955F", x + 1, y + 1, 14, 8); box(ctx, "#D0AB74", x + 1, y + 1, 14, 1);
+    box(ctx, "#3A2A14", x + 3, y + 3, 10, 1); box(ctx, "#3A2A14", x + 4, y + 5, 8, 1); box(ctx, "#3A2A14", x + 5, y + 7, 5, 1);
+    if (!glow) return;
+    const r = rng(Math.floor(t * 5) * 31 + sg.x);
+    for (let k = 0; k < 5; k++) box(ctx, "rgba(255,190,70," + (.5 + r() * .5).toFixed(2) + ")", x - 2 + r() * 18, y - 3 + r() * 14, 2, 2);
+  }
+
+  function drawLabel(sg, camX) {
+    const size = Math.max(8.5, 11 * dpr / scale);                // never under 11 CSS px
+    ctx.font = size + "px Silkscreen, monospace"; ctx.textBaseline = "middle"; ctx.textAlign = "center";
+    const w = ctx.measureText(sg.name).width + size * .8, y = sg.y * T - size * 1.05;
+    const x = clamp(mid(sg.x), camX + w / 2 + 3, camX + viewW * T - w / 2 - 3);
+    if (Math.abs(x - mid(sg.x)) > T * 2) return;                 // its sign is off screen
+    box(ctx, "rgba(10,14,8,.66)", x - w / 2, y - size * .72, w, size * 1.44);
+    ctx.fillStyle = "#fff"; ctx.fillText(sg.name, x, y);
+  }
+
+  function drawPlayer(me, map) {
+    const x = Math.round(mid(me.x)), y = Math.round(mid(me.y) + 5);          // y is where the feet are
+    const swing = me.step ? Math.round(Math.sin(me.step * 4.6) * 2) : 0, bob = me.step && Math.abs(swing) > 1 ? 1 : 0;
+    const side = me.dir === "left" || me.dir === "right", f = me.dir === "left" ? -1 : 1, top = y - 24 + bob;
+    const at = (col, dx, dy, w, h) => box(ctx, col, f > 0 ? x + dx : x - dx - w, dy, w, h);
+    box(ctx, "rgba(10,20,8,.32)", x - 7, y - 2, 14, 4);
+    if (side) {
+      at("#2E3A66", -2 - swing, y - 7, 4, 7); at("#3B4A80", -2 + swing, y - 7, 4, 7);
+      at("#2F86B0", -3, top + 9, 6, 8); at("#C8946B", -1 - swing, top + 11, 3, 6);
+      at("#C8946B", -4, top, 9, 9); at("#3B2516", -5, top - 1, 10, 3); at("#3B2516", -5, top + 1, 4, 6);
+      at("#fff", 2, top + 4, 2, 2); at("#33508F", 3, top + 4, 1, 2);
+    } else {
+      at("#2E3A66", -4, y - 7 + Math.max(0, swing), 4, 7 - Math.abs(swing)); at("#3B4A80", 0, y - 7 + Math.max(0, -swing), 4, 7 - Math.abs(swing));
+      at("#2F86B0", -4, top + 9, 8, 8); at("#C8946B", -7, top + 10, 3, 6); at("#C8946B", 4, top + 10, 3, 6);
+      at("#C8946B", -5, top, 10, 9); at("#3B2516", -5, top - 1, 10, me.dir === "up" ? 9 : 3);
+      if (me.dir === "down") { at("#fff", -3, top + 4, 2, 2); at("#33508F", -2, top + 4, 1, 2); at("#fff", 1, top + 4, 2, 2); at("#33508F", 1, top + 4, 1, 2); }
+    }
+    if (map) { at("#6E5226", 4, top + 10, 8, 7); at("#EAD9A8", 5, top + 11, 6, 5); at("#B8382F", 6, top + 13, 3, 1); at("#5E9A38", 9, top + 12, 1, 2); }
+  }
+
+  function drawBurst(b) {
+    const r = rng(77), x = mid(b.x), y = mid(b.y) - 6;
+    for (let i = 0; i < 34; i++) {
+      const a = r() * Math.PI * 2, reach = 10 + r() * 26, k = b.inward ? 1 - b.k : b.k;
+      const d = reach * k, size = r() > .6 ? 3 : 2;
+      ctx.fillStyle = (b.inward ? "rgba(190,110,255," : "rgba(255,244,214,") + (b.inward ? .35 + b.k * .6 : 1 - b.k).toFixed(2) + ")";
+      ctx.fillRect(Math.round(x + Math.cos(a) * d), Math.round(y + Math.sin(a) * d * .8 - (b.inward ? 0 : k * 8)), size, size);
+    }
+  }
+
+  // ------------------------------------------------------------ HTML overlays (action bar, travel menu, fatigue)
+  const bar = document.getElementById("bar"), menu = document.getElementById("menu");
+  const fatigue = document.getElementById("fatigue"), fatigueFill = document.getElementById("fatigueFill");
+  const SIGN_ICON = '<svg viewBox="0 0 8 8" shape-rendering="crispEdges"><rect x="1" y="1" width="6" height="4" fill="#b8945f"/><rect x="2" y="2" width="4" height="1" fill="#3a2a14"/><rect x="3" y="5" width="2" height="3" fill="#6b4a26"/></svg>';
+  let lastMenu = "", lastBar = "";
+  function ui(s) {
+    const barKey = s.bar + "|" + s.tone;
+    if (barKey !== lastBar) { bar.textContent = s.bar; bar.className = "actionbar " + s.tone; lastBar = barKey; }
+    const menuKey = s.menu ? s.menu.from + s.menu.hover : "";
+    if (menuKey !== lastMenu) {
+      menu.hidden = !s.menu;
+      if (s.menu) {
+        menu.style.top = s.menu.low ? "70%" : "30%";           // keep the sign you clicked in view
+        const pick = s.menu.to[s.menu.hover];
+        menu.innerHTML = '<div class="t">Travel from ' + s.menu.from + '</div><div class="slots">' +
+          [0, 1, 2, 3, 4].map(i => '<div class="slot' + (i === s.menu.hover ? " hover" : "") + '">' + (s.menu.to[i] ? SIGN_ICON : "") + "</div>").join("") + '</div>' +
+          '<div class="tip"' + (pick ? "" : ' style="visibility:hidden"') + '><span class="n">' + (pick ? pick[0] : "-") + '</span><br><span class="g">' + (pick ? pick[1] : 0) + ' m along the road<br>Click to travel</span></div>';
+      }
+      lastMenu = menuKey;
+    }
+    fatigue.hidden = s.fatigue <= 0;
+    fatigueFill.style.width = (s.fatigue * 100).toFixed(1) + "%";
+  }
+
+  // ------------------------------------------------------------ playback
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let playing = !reduce, onScreen = true, last = 0, current = -1;
+  const playBtn = document.getElementById("play"), seek = document.getElementById("seek"), cap = document.getElementById("caption");
+  const chapterOf = t => CH.reduce((c, ch, i) => (t >= ch.start ? i : c), 0);
+  seek.max = LOOP - .01;
+  function show() {
+    draw(time);
+    seek.value = time;
+    seek.style.setProperty("--at", (time / LOOP * 100).toFixed(2) + "%");
+    const c = chapterOf(time);
+    if (c === current) return;
+    current = c;
+    seek.setAttribute("aria-valuetext", "Chapter " + (c + 1) + ", " + CH[c].title);
+    document.querySelectorAll(".chapter").forEach(b => { if (+b.dataset.ch === c) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current"); });
+    cap.innerHTML = "<h3>" + CH[c].title + "</h3><p>" + CH[c].text + "</p>";
+  }
+  function frame(now) {
+    if (playing && onScreen) {
+      time = (time + (last ? Math.min(0.1, (now - last) / 1000) : 0)) % LOOP;
+      show();
+    }
+    last = now;
+    requestAnimationFrame(frame);
+  }
+  function setPlaying(p) { playing = p; playBtn.textContent = p ? "Pause" : "Play"; }
+  playBtn.addEventListener("click", () => setPlaying(!playing));
+  seek.addEventListener("input", () => { setPlaying(false); time = +seek.value; show(); });
+  document.querySelectorAll(".chapter").forEach(b => b.addEventListener("click", () => {
+    const c = CH[+b.dataset.ch];
+    time = playing ? c.start : c.still;
+    show();
+  }));
+  new IntersectionObserver(es => { onScreen = es[es.length - 1].isIntersecting; }).observe(stage);
+  if (reduce) { time = CH[0].still; setPlaying(false); }
+  window.viaFilm = { length: LOOP, at(t) { setPlaying(false); time = t; show(); } };       // used to record the README clip
+
+  // ------------------------------------------------------------ 5x5 road check
+  const grid = document.getElementById("grid5"), meterFill = document.getElementById("meterFill"), count = document.getElementById("count");
+  const grassURL = grass[1].toDataURL(), brickURL = bricks.toDataURL();
+  const cells = [];
+  function defaultCells() { const a = []; for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) a.push(r >= 1 && r <= 3); return a; }
+  let road = defaultCells();
+  for (let i = 0; i < 25; i++) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "tile" + (i === 12 ? " me" : ""); b.id = "tile" + i;
+    b.addEventListener("click", () => { road[i] = !road[i]; renderGrid(); });
+    grid.appendChild(b); cells.push(b);
+  }
+  function renderGrid() {
+    let n = 0;
+    road.forEach((r, i) => {
+      if (r) n++;
+      cells[i].style.backgroundImage = "url(" + (r ? brickURL : grassURL) + ")";
+      cells[i].setAttribute("aria-label", (r ? "Stone bricks" : "Grass") + (i === 12 ? ", where you stand" : "") + ". Click to switch.");
+      cells[i].setAttribute("aria-pressed", String(r));
+    });
+    const pct = Math.round(n / 25 * 100), ok = n >= 8;
+    meterFill.style.width = pct + "%";
+    meterFill.className = ok ? "ok" : "";
+    count.className = "count " + (ok ? "ok" : "no");
+    count.textContent = n + " of 25 built (" + pct + "%): " + (ok ? "a marker drops here." : "not enough road, " + (8 - n) + " more needed.");
+  }
+  document.getElementById("reset").addEventListener("click", () => { road = defaultCells(); renderGrid(); });
+  renderGrid();
+
+  // ------------------------------------------------------------ go
+  new ResizeObserver(resize).observe(stage);
+  resize(); show();
+  if (document.fonts && document.fonts.load) document.fonts.load('1em "Silkscreen"').then(show, () => {});
+  requestAnimationFrame(frame);
+})();
+</script>
+
+</body>
+</html>
